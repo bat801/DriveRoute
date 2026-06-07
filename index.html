@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Route Builder</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            surface: '#1e293b',
+            accent: '#f97316',
+            danger: '#ef4444',
+            success: '#10b981'
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col overflow-hidden">
+
+  <!-- Header -->
+  <header class="flex-shrink-0 bg-slate-800 border-b border-slate-700 px-4 py-3 flex items-center justify-between z-30">
+    <h1 class="text-lg md:text-xl font-bold text-accent">
+      <i class="fas fa-route mr-2"></i>Route Builder
+    </h1>
+    <nav class="flex items-center gap-2">
+      <button id="tab-build" class="tab-btn active px-3 py-2 rounded-lg text-sm font-medium min-h-[44px]" data-tab="build">
+        Build Route
+      </button>
+      <button id="tab-report" class="tab-btn px-3 py-2 rounded-lg text-sm font-medium min-h-[44px]" data-tab="report">
+        Daily Report
+      </button>
+      <button id="btn-settings" class="p-2 rounded-lg hover:bg-slate-700 min-w-[44px] min-h-[44px] flex items-center justify-center" title="Settings">
+        <i class="fas fa-cog text-slate-300"></i>
+      </button>
+
+      <!-- Language Switcher -->
+      <div class="language-switcher flex items-center gap-1 ml-2 border-l border-slate-700 pl-3">
+        <button class="lang-btn text-sm font-medium px-2 py-1 rounded hover:bg-slate-700 min-w-[44px] min-h-[36px]" data-lang="en" id="lang-en">EN</button>
+        <span class="text-slate-500">|</span>
+        <button class="lang-btn text-sm font-medium px-2 py-1 rounded hover:bg-slate-700 min-w-[44px] min-h-[36px]" data-lang="ru" id="lang-ru">RU</button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Main layout -->
+  <main class="flex-1 flex flex-col md:flex-row overflow-hidden relative">
+
+    <!-- Controls panel -->
+    <aside id="controls-panel" class="controls-panel bg-slate-900 border-r border-slate-700 flex flex-col overflow-hidden z-20 md:w-[30%] md:max-h-none">
+
+      <!-- Mobile panel toggle -->
+      <button id="panel-toggle" class="md:hidden flex items-center justify-center gap-2 py-2 bg-slate-800 border-b border-slate-700 text-sm text-slate-300 min-h-[44px]">
+        <i class="fas fa-chevron-up panel-chevron"></i>
+        <span id="panel-toggle-label">Show Controls</span>
+      </button>
+
+      <div id="panel-content" class="panel-content flex-1 overflow-y-auto p-4 space-y-4">
+
+        <!-- Build Route Tab Content -->
+        <div id="view-build" class="tab-view space-y-4">
+
+          <!-- Fuel inline display -->
+          <div class="bg-surface rounded-lg p-3 flex items-center justify-between">
+            <label for="fuel-input" class="text-sm text-slate-300">Fuel consumption (L/100km):</label>
+            <input type="number" id="fuel-input" min="1" max="100" step="0.5" value="25"
+              class="w-20 bg-slate-700 border border-slate-600 rounded-lg px-2 py-2 text-center text-sm focus:outline-none focus:ring-2 focus:ring-accent">
+          </div>
+
+          <!-- Bookmarks -->
+          <section class="bg-surface rounded-lg p-4">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="font-semibold text-sm md:text-base"><i class="fas fa-map-pin text-accent mr-1"></i> Saved Places</h2>
+              <button id="btn-new-place" class="btn-accent text-xs px-3 py-2 rounded-lg min-h-[44px]">
+                <i class="fas fa-plus mr-1"></i> New Place
+              </button>
+            </div>
+            <div id="bookmarks-list" class="space-y-2 max-h-48 overflow-y-auto">
+              <p class="text-slate-400 text-sm italic">No saved places yet.</p>
+            </div>
+          </section>
+
+          <!-- Current Route -->
+          <section class="bg-surface rounded-lg p-4">
+            <h2 class="font-semibold text-sm md:text-base mb-3">
+              <i class="fas fa-truck text-accent mr-1"></i> Current Route <span class="text-slate-400 font-normal text-xs">(order matters)</span>
+            </h2>
+            <div id="route-list" class="space-y-2 min-h-[60px]">
+              <p class="text-slate-400 text-sm italic" id="route-empty-hint">Add at least 2 points to calculate a route.</p>
+            </div>
+            <div class="flex flex-wrap gap-2 mt-3">
+              <button id="btn-clear-route" class="btn-secondary text-sm px-3 py-2 rounded-lg min-h-[44px]" disabled>
+                <i class="fas fa-trash mr-1"></i> Clear Route
+              </button>
+              <button id="btn-add-from-map" class="btn-secondary text-sm px-3 py-2 rounded-lg min-h-[44px]">
+                <i class="fas fa-crosshairs mr-1"></i> Add from Map
+              </button>
+            </div>
+          </section>
+
+          <!-- Templates -->
+          <section class="bg-surface rounded-lg p-4">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="font-semibold text-sm"><i class="fas fa-bookmark text-accent mr-1"></i> Templates</h2>
+            </div>
+            <div id="templates-list" class="space-y-2 max-h-32 overflow-y-auto mb-3">
+              <p class="text-slate-400 text-sm italic">No saved templates.</p>
+            </div>
+            <button id="btn-save-template" class="btn-secondary w-full text-sm px-3 py-2 rounded-lg min-h-[44px]" disabled>
+              <i class="fas fa-save mr-1"></i> Save as Template
+            </button>
+          </section>
+
+          <!-- Route Results -->
+          <section id="route-results" class="bg-surface rounded-lg p-4 hidden">
+            <h2 class="font-semibold text-sm mb-3">Route Results</h2>
+            <div class="space-y-2 text-sm">
+              <p><i class="fas fa-ruler text-accent mr-2"></i>Total: <span id="result-distance" class="font-bold text-white">—</span> km</p>
+              <p><i class="fas fa-gas-pump text-accent mr-2"></i>Fuel: <span id="result-fuel" class="font-bold text-white">—</span> L</p>
+              <p id="result-fallback-warning" class="text-yellow-400 text-xs hidden">
+                <i class="fas fa-exclamation-triangle mr-1"></i>Straight-line estimate (routing API unavailable)
+              </p>
+            </div>
+          </section>
+
+          <!-- Action Buttons -->
+          <div class="space-y-2 pb-4">
+            <button id="btn-calculate" class="btn-accent w-full text-sm px-4 py-3 rounded-lg min-h-[44px] font-semibold" disabled>
+              <i class="fas fa-calculator mr-2"></i> Calculate &amp; Draw Route
+            </button>
+            <button id="btn-complete" class="btn-success w-full text-sm px-4 py-3 rounded-lg min-h-[44px] font-semibold" disabled>
+              <i class="fas fa-check mr-2"></i> Mark as Completed Today
+            </button>
+          </div>
+        </div>
+
+        <!-- Daily Report Tab Content -->
+        <div id="view-report" class="tab-view hidden space-y-4 pb-4">
+          <section class="bg-surface rounded-lg p-4">
+            <h2 class="font-semibold text-base mb-4">
+              <i class="fas fa-clipboard-list text-accent mr-1"></i> Daily Report — <span id="report-date"></span>
+            </h2>
+            <div id="report-list" class="space-y-3">
+              <p class="text-slate-400 text-sm italic">No completed routes today.</p>
+            </div>
+            <div id="report-totals" class="mt-4 pt-4 border-t border-slate-600 hidden">
+              <p class="font-semibold">Total: <span id="report-total-km">0</span> km · <span id="report-total-fuel">0</span> L</p>
+            </div>
+            <div class="flex gap-2 mt-4">
+              <button id="btn-export-report" class="btn-secondary flex-1 text-sm px-4 py-3 rounded-lg min-h-[44px]" disabled>
+                <i class="fas fa-copy mr-2"></i> Export to Text
+              </button>
+              <button id="btn-clear-report" class="btn-danger flex-1 text-sm px-4 py-3 rounded-lg min-h-[44px]" disabled>
+                <i class="fas fa-trash mr-2"></i> Clear Today
+              </button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Map -->
+    <div class="map-wrapper flex-1 relative min-h-[40vh] md:min-h-0">
+      <div id="map" class="absolute inset-0 z-0"></div>
+      <div id="loading-overlay" class="loading-overlay hidden">
+        <div class="spinner"></div>
+        <p class="text-sm mt-3 text-slate-200">Calculating route…</p>
+      </div>
+    </div>
+  </main>
+
+  <!-- Toast container -->
+  <div id="toast-container" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[9999] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Add/Edit Place Modal -->
+  <div id="modal-place" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content bg-surface rounded-xl p-6 w-full max-w-md mx-4 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="modal-place-title" class="text-lg font-bold">New Place</h3>
+        <button class="modal-close p-2 hover:bg-slate-700 rounded-lg min-w-[44px] min-h-[44px]" data-modal="modal-place">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+      <form id="form-place" class="space-y-4">
+        <input type="hidden" id="place-id">
+        <div>
+          <label for="place-name" class="block text-sm text-slate-300 mb-1">Name *</label>
+          <input type="text" id="place-name" required
+            class="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-accent">
+        </div>
+        <div>
+          <label for="place-address" class="block text-sm text-slate-300 mb-1">Address (optional)</label>
+          <input type="text" id="place-address"
+            class="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-accent">
+        </div>
+        <div>
+          <label for="place-type" class="block text-sm text-slate-300 mb-1">Type</label>
+          <select id="place-type"
+            class="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-accent">
+            <option value="base">Base</option>
+            <option value="shop">Shop</option>
+            <option value="supplier">Supplier</option>
+            <option value="fuel">Fuel station</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="place-lat" class="block text-sm text-slate-300 mb-1">Latitude *</label>
+            <input type="number" id="place-lat" step="any" required
+              class="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-accent">
+          </div>
+          <div>
+            <label for="place-lng" class="block text-sm text-slate-300 mb-1">Longitude *</label>
+            <input type="number" id="place-lng" step="any" required
+              class="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-accent">
+          </div>
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button type="submit" class="btn-accent flex-1 py-3 rounded-lg min-h-[44px] font-semibold">Save</button>
+          <button type="button" class="btn-secondary flex-1 py-3 rounded-lg min-h-[44px] modal-close" data-modal="modal-place">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Map Click Modal -->
+  <div id="modal-map-click" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content bg-surface rounded-xl p-6 w-full max-w-md mx-4 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold">Add Point to Route?</h3>
+        <button class="modal-close p-2 hover:bg-slate-700 rounded-lg min-w-[44px] min-h-[44px]" data-modal="modal-map-click">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+      <p class="text-sm text-slate-300 mb-4">Coordinates: <span id="map-click-coords" class="text-accent font-mono"></span></p>
+      <form id="form-map-click" class="space-y-4">
+        <div>
+          <label for="map-click-name" class="block text-sm text-slate-300 mb-1">Point name *</label>
+          <input type="text" id="map-click-name" required placeholder="e.g. Delivery stop"
+            class="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-accent">
+        </div>
+        <div>
+          <label for="map-click-action" class="block text-sm text-slate-300 mb-1">Action</label>
+          <select id="map-click-action"
+            class="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-accent">
+            <option value="route">Add to current route only</option>
+            <option value="bookmark">Save as bookmark &amp; add to route</option>
+          </select>
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button type="submit" class="btn-accent flex-1 py-3 rounded-lg min-h-[44px] font-semibold">Add</button>
+          <button type="button" class="btn-secondary flex-1 py-3 rounded-lg min-h-[44px] modal-close" data-modal="modal-map-click">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Save Template Modal -->
+  <div id="modal-template" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content bg-surface rounded-xl p-6 w-full max-w-md mx-4 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold">Save Route Template</h3>
+        <button class="modal-close p-2 hover:bg-slate-700 rounded-lg min-w-[44px] min-h-[44px]" data-modal="modal-template">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+      <form id="form-template" class="space-y-4">
+        <div>
+          <label for="template-name" class="block text-sm text-slate-300 mb-1">Template name *</label>
+          <input type="text" id="template-name" required placeholder="e.g. Monday delivery run"
+            class="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-accent">
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button type="submit" class="btn-accent flex-1 py-3 rounded-lg min-h-[44px] font-semibold">Save</button>
+          <button type="button" class="btn-secondary flex-1 py-3 rounded-lg min-h-[44px] modal-close" data-modal="modal-template">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="modal-settings" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content bg-surface rounded-xl p-6 w-full max-w-md mx-4 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold">Settings</h3>
+        <button class="modal-close p-2 hover:bg-slate-700 rounded-lg min-w-[44px] min-h-[44px]" data-modal="modal-settings">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+      <form id="form-settings" class="space-y-4">
+        <div>
+          <label for="settings-fuel" class="block text-sm text-slate-300 mb-1">Fuel consumption (L/100km)</label>
+          <input type="number" id="settings-fuel" min="1" max="100" step="0.5" value="25"
+            class="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-accent">
+        </div>
+        <div>
+          <label for="settings-profile" class="block text-sm text-slate-300 mb-1">Routing profile</label>
+          <select id="settings-profile"
+            class="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-accent">
+            <option value="car">Car (free tier — follows roads)</option>
+            <option value="truck">Truck (paid GraphHopper plan)</option>
+            <option value="small_truck">Small truck (paid plan)</option>
+          </select>
+        </div>
+        <p class="text-xs text-slate-400">Free GraphHopper keys support car routing only. Truck profiles require a paid subscription; the app falls back to car if unavailable.</p>
+        <p class="text-xs text-slate-400">Default truck fuel average is 25 L/100km. Adjust based on your vehicle.</p>
+        <button type="submit" class="btn-accent w-full py-3 rounded-lg min-h-[44px] font-semibold">Save Settings</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
